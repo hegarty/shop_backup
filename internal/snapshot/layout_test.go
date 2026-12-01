@@ -24,7 +24,7 @@ func TestKey(t *testing.T) {
 	}{
 		{"products csv", "devmoto", time.Date(2026, 11, 30, 6, 0, 0, 0, time.UTC), ProductsCSV, "devmoto/2026-11-30/products.csv", false},
 		{"manifest", "devmoto", time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC), Manifest, "devmoto/2026-01-02/manifest.json", false},
-		{"utc date, not local", "devmoto", late, OrdersJSONL, "devmoto/2026-12-01/orders.jsonl", false},
+		{"utc date, not local", "devmoto", late, InventoryCSV, "devmoto/2026-12-01/inventory.csv", false},
 		{"empty tenant", "", time.Now(), ProductsCSV, "", true},
 		{"path traversal", "../other", time.Now(), ProductsCSV, "", true},
 		{"slash", "a/b", time.Now(), ProductsCSV, "", true},

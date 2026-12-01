@@ -1,7 +1,8 @@
 # Security Policy
 
-This repository backs up a real Shopify business's data, including customer personal data
-(names, emails, addresses) and orders. Please report suspected vulnerabilities privately.
+This repository backs up a real Shopify business's product catalog and inventory. It holds
+no customer or order data (those are ingested elsewhere — shop_docs ADR-0016). Please
+report suspected vulnerabilities privately.
 
 ## Reporting a vulnerability
 
@@ -13,12 +14,13 @@ description, reproduction steps or a proof of concept, and the commit/version te
 
 Particularly interested in:
 
-- Anything that could expose a backup (S3 object or RDS data) to a party other than the
-  platform's own roles
+- Anything that could expose a backup (S3 object) to a party other than the platform's
+  own roles
 - Anything that would let one tenant's backup be written to, or read from, another
   tenant's prefix
-- Injection via any Shopify-controlled field (titles, tags, metafields, customer fields)
-  into CSV output (formula injection), logs, SQL, or downstream systems
+- Injection via any Shopify-controlled field (titles, tags, metafields) into logs or
+  downstream systems. CSV values are written unescaped on purpose, for faithful re-import
+  into Shopify (see `internal/csvexport`)
 - A partial or corrupted snapshot being treated as complete
 
 ## Secrets and data handling
@@ -27,4 +29,3 @@ Particularly interested in:
   from AWS Secrets Manager at runtime; AWS access comes from the function's IAM role.
 - No real store export is ever committed (this repo is public): `.gitignore` blocks `*.csv`
   and `*.jsonl` outside `testdata/`, and fixtures there must be synthetic.
-- Customer data is never logged.
