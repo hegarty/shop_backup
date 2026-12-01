@@ -24,15 +24,13 @@ const (
 	// ProductsJSONL is the full-fidelity export, the source of truth: it
 	// keeps what the CSV can't (collections, variant metafields, media,
 	// translations).
-	ProductsJSONL  File = "products.jsonl"
-	CustomersJSONL File = "customers.jsonl"
-	OrdersJSONL    File = "orders.jsonl"
+	ProductsJSONL File = "products.jsonl"
 	// Manifest is written last; a snapshot without one is incomplete.
 	Manifest File = "manifest.json"
 )
 
 // DataFiles are written before the manifest, in this order.
-var DataFiles = []File{ProductsJSONL, ProductsCSV, InventoryCSV, CustomersJSONL, OrdersJSONL}
+var DataFiles = []File{ProductsJSONL, ProductsCSV, InventoryCSV}
 
 // tenantPattern matches tenant IDs that are safe as an S3 key segment.
 var tenantPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
