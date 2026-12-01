@@ -140,6 +140,10 @@ type InventoryLevel struct {
 	HSCode       string
 	COO          string
 	Location     string
+	// Stocked is false when the variant isn't stocked at this location.
+	// Shopify's export still writes a row for it ("not stocked"), and so
+	// does the backup: one row per variant per location, every location.
+	Stocked bool
 	// Quantities by Shopify quantity name: "available", "on_hand",
 	// "committed", "incoming", "reserved", "damaged", "safety_stock",
 	// "quality_control".

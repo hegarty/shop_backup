@@ -52,9 +52,12 @@ Operations API can replace paginated queries if the catalog grows into the thous
 ### `inventory.csv`
 - Columns match this store's own inventory export, in order (checked 2026-12-01; the
   help page wrongly shows `Option 1 Name` with a space).
-- Rows only for locations the store manages. Shopify's export adds a `not stocked` row
-  for every location, including Shopify Collective partner locations; a restore must
-  never set quantities there.
+- **The CSVs mirror the store**: every product Shopify holds, including Shopify
+  Collective products (typically `sku_…` SKUs), and every variant at every location,
+  Collective locations included, with `not stocked` where Shopify's export writes it.
+  Checked by rebuilding a real 1,000-row inventory export through the writer: identical
+  apart from the two `On hand` columns below.
+- Not-stocked rows have a blank `On hand (new)`, so an import changes nothing there.
 - `On hand (new)` holds the snapshot's on-hand quantity (what an import sets).
   `On hand (current)` is left blank on purpose: Shopify uses it to reject rows whose live
   stock changed since export, which is always true during a restore.
