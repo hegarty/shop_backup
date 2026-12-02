@@ -141,7 +141,7 @@ func (c *Client) do(ctx context.Context, body []byte) (*gqlResponse, bool, time.
 	if err != nil {
 		return nil, true, 0, fmt.Errorf("shopify: request: %w", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }() // read-only body; a close error changes nothing
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
 	if err != nil {
 		return nil, true, 0, fmt.Errorf("shopify: reading response: %w", err)
