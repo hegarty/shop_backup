@@ -72,8 +72,11 @@ func exchangeAt(ctx context.Context, endpoint, clientID, clientSecret string, hc
 		msg := fmt.Sprintf("shopify: token exchange failed: HTTP %d", res.StatusCode)
 		if body.Error != "" {
 			msg += ": " + body.Error
-			if body.Error == "shop_not_permitted" {
+			switch body.Error {
+			case "shop_not_permitted":
 				msg += " (the app and the store must be in the same Dev Dashboard organization)"
+			case "app_not_installed":
+				msg += " (release an app version, then install the app on this store from the Dev Dashboard)"
 			}
 		}
 		return "", errors.New(msg)

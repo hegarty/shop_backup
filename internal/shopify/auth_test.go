@@ -61,6 +61,7 @@ func TestExchangeClientCredentialsFailures(t *testing.T) {
 		want   string
 	}{
 		{"not same org", http.StatusBadRequest, `{"error":"shop_not_permitted","error_description":"Client credentials cannot be performed on this shop."}`, "same Dev Dashboard organization"},
+		{"not installed", http.StatusBadRequest, `{"error":"app_not_installed"}`, "install the app on this store"},
 		{"bad credentials", http.StatusUnauthorized, `{"error":"invalid_client"}`, "HTTP 401: invalid_client"},
 		{"html error page", http.StatusBadGateway, `<html>bad gateway</html>`, "HTTP 502"},
 		{"missing scope", http.StatusOK, `{"access_token":"` + testAccessToken + `","scope":"read_products","expires_in":86399}`, "lacks scopes [read_inventory read_locations]"},
