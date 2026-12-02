@@ -18,7 +18,7 @@ the Shopify client, Lambda handler and AWS resources are not (build order below)
 
 ```
 EventBridge Scheduler (daily, store time zone) ──► Lambda (Go, arm64, outside any VPC)
-    Shopify token from Secrets Manager
+    client ID/secret from Secrets Manager → 24-hour token (client credentials grant)
     paginated GraphQL Admin API: metafield definitions, products + variants, inventory levels
     ──► s3://<backup-bucket>/<tenant>/<YYYY-MM-DD>/   (manifest written last)
 ```
@@ -93,12 +93,13 @@ make package   # bin/backup.zip — Lambda artifact (provided.al2023, arm64)
 
 ### Verification run against the real store (local, no S3)
 
-Outside Lambda, `backup` writes the snapshot to a local directory. It reads the token
-from Secrets Manager with your AWS credentials, exactly as the Lambda does:
+Outside Lambda, `backup` writes the snapshot to a local directory. It reads the app's
+client credentials from Secrets Manager with your AWS credentials and exchanges them for a
+24-hour token, exactly as the Lambda does:
 
 ```bash
 export BACKUP_TENANT=devmoto SHOPIFY_SHOP=<store>.myshopify.com \
-       SHOPIFY_TOKEN_SECRET_ID=commerce-intel/shopify/devmoto-backup AWS_PROFILE=tsh-eks-prod
+       SHOPIFY_CREDENTIALS_SECRET_ID=commerce-intel/shopify/devmoto-backup AWS_PROFILE=tsh-eks-prod
 go run ./cmd/backup -out /tmp/backup-check   # outside this repo: the output is real store data
 ```
 

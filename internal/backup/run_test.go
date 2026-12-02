@@ -210,11 +210,12 @@ func (f fakeSecrets) GetSecretValue(context.Context, *secretsmanager.GetSecretVa
 	return &secretsmanager.GetSecretValueOutput{SecretString: f.value}, f.err
 }
 
-func TestShopifyToken(t *testing.T) {
+func TestShopifyCredentials(t *testing.T) {
 	str := func(s string) *string { return &s }
-	tok, err := ShopifyToken(context.Background(), fakeSecrets{value: str(`{"admin_api_token":"shpat_example"}`)}, "id")
-	if err != nil || tok != "shpat_example" {
-		t.Fatalf("token = %q, err = %v", tok, err)
+	c, err := ShopifyCredentials(context.Background(),
+		fakeSecrets{value: str(`{"client_id":"cid","client_secret":"shpss_secret_value"}`)}, "id")
+	if err != nil || c.ClientID != "cid" || c.ClientSecret != "shpss_secret_value" {
+		t.Fatalf("creds = %+v, err = %v", c, err)
 	}
 	tests := []struct {
 		name string
@@ -222,17 +223,18 @@ func TestShopifyToken(t *testing.T) {
 		want string
 	}{
 		{"unpopulated", fakeSecrets{}, "no string value"},
-		{"not json", fakeSecrets{value: str("shpat_secret_not_json")}, "not valid JSON"},
-		{"missing field", fakeSecrets{value: str(`{"token":"shpat_secret_wrong_field"}`)}, "admin_api_token"},
+		{"not json", fakeSecrets{value: str("shpss_secret_not_json")}, "not valid JSON"},
+		{"missing secret", fakeSecrets{value: str(`{"client_id":"cid"}`)}, "client_secret"},
+		{"old token format", fakeSecrets{value: str(`{"admin_api_token":"shpat_secret_old"}`)}, "client_id"},
 		{"api error", fakeSecrets{err: errors.New("AccessDenied")}, "AccessDenied"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := ShopifyToken(context.Background(), tt.f, "id")
+			_, err := ShopifyCredentials(context.Background(), tt.f, "id")
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("err = %v, want containing %q", err, tt.want)
 			}
-			if strings.Contains(err.Error(), "shpat_secret") {
+			if strings.Contains(err.Error(), "_secret") && strings.Contains(err.Error(), "shp") {
 				t.Fatal("error leaks the secret value")
 			}
 		})

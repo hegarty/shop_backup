@@ -37,8 +37,8 @@ type Client struct {
 }
 
 // New returns a client for shop (e.g. "example.myshopify.com"). The token is
-// an Admin API access token with read_products, read_inventory and
-// read_locations; it is never logged.
+// an Admin API access token (from ExchangeClientCredentials) with
+// RequiredScopes; it is never logged.
 func New(shop, token string, hc *http.Client) (*Client, error) {
 	if !shopPattern.MatchString(shop) {
 		return nil, fmt.Errorf("shopify: invalid shop domain %q", shop)

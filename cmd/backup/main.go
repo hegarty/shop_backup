@@ -7,7 +7,8 @@
 //
 //	BACKUP_TENANT             tenant ID and S3 key prefix, e.g. "devmoto"
 //	SHOPIFY_SHOP              e.g. "devmoto.myshopify.com"
-//	SHOPIFY_TOKEN_SECRET_ID   Secrets Manager ID holding {"admin_api_token": "..."}
+//	SHOPIFY_CREDENTIALS_SECRET_ID  Secrets Manager ID holding the Dev Dashboard
+//	                          app's {"client_id": "...", "client_secret": "..."}
 //	BACKUP_BUCKET             destination bucket (Lambda mode)
 //
 // Outside Lambda it runs once and writes to a local directory instead of S3,
@@ -42,11 +43,11 @@ func loadSettings(needBucket bool) (settings, error) {
 	s := settings{
 		tenant:   os.Getenv("BACKUP_TENANT"),
 		shop:     os.Getenv("SHOPIFY_SHOP"),
-		secretID: os.Getenv("SHOPIFY_TOKEN_SECRET_ID"),
+		secretID: os.Getenv("SHOPIFY_CREDENTIALS_SECRET_ID"),
 		bucket:   os.Getenv("BACKUP_BUCKET"),
 	}
 	var missing []string
-	for name, v := range map[string]string{"BACKUP_TENANT": s.tenant, "SHOPIFY_SHOP": s.shop, "SHOPIFY_TOKEN_SECRET_ID": s.secretID} {
+	for name, v := range map[string]string{"BACKUP_TENANT": s.tenant, "SHOPIFY_SHOP": s.shop, "SHOPIFY_CREDENTIALS_SECRET_ID": s.secretID} {
 		if v == "" {
 			missing = append(missing, name)
 		}
@@ -74,7 +75,12 @@ func run(ctx context.Context, s settings, store backup.Store) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("loading AWS config: %w", err)
 	}
-	token, err := backup.ShopifyToken(ctx, secretsmanager.NewFromConfig(awsCfg), s.secretID)
+	creds, err := backup.ShopifyCredentials(ctx, secretsmanager.NewFromConfig(awsCfg), s.secretID)
+	if err != nil {
+		return Result{}, err
+	}
+	// Client credentials grant: a fresh 24-hour token every run.
+	token, err := shopify.ExchangeClientCredentials(ctx, s.shop, creds.ClientID, creds.ClientSecret, nil)
 	if err != nil {
 		return Result{}, err
 	}
