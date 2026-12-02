@@ -43,7 +43,7 @@ func tokenServer(t *testing.T, status int, body string) *httptest.Server {
 
 func TestExchangeClientCredentials(t *testing.T) {
 	srv := tokenServer(t, http.StatusOK,
-		`{"access_token":"`+testAccessToken+`","scope":"read_inventory,read_locations,read_products","expires_in":86399}`)
+		`{"access_token":"`+testAccessToken+`","scope":"read_inventory,read_locations,read_products,read_metaobjects","expires_in":86399}`)
 	tok, err := exchangeAt(context.Background(), srv.URL, testClientID, testClientSecret, srv.Client())
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestExchangeClientCredentialsFailures(t *testing.T) {
 		{"not installed", http.StatusBadRequest, `{"error":"app_not_installed"}`, "install the app on this store"},
 		{"bad credentials", http.StatusUnauthorized, `{"error":"invalid_client"}`, "HTTP 401: invalid_client"},
 		{"html error page", http.StatusBadGateway, `<html>bad gateway</html>`, "HTTP 502"},
-		{"missing scope", http.StatusOK, `{"access_token":"` + testAccessToken + `","scope":"read_products","expires_in":86399}`, "lacks scopes [read_inventory read_locations]"},
+		{"missing scope", http.StatusOK, `{"access_token":"` + testAccessToken + `","scope":"read_products","expires_in":86399}`, "lacks scopes [read_inventory read_locations read_metaobjects]"},
 		{"no token", http.StatusOK, `{"scope":"read_products"}`, "HTTP 200"},
 	}
 	for _, tt := range tests {

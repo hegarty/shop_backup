@@ -14,7 +14,9 @@ import (
 
 // RequiredScopes are the read-only scopes the backup needs. The token
 // exchange fails if the installed app wasn't granted all of them.
-var RequiredScopes = []string{"read_products", "read_inventory", "read_locations"}
+// read_metaobjects is needed because taxonomy metafields (color, material,
+// ...) reference metaobjects; without it their values come back empty.
+var RequiredScopes = []string{"read_products", "read_inventory", "read_locations", "read_metaobjects"}
 
 // ExchangeClientCredentials obtains an Admin API access token with the
 // client credentials grant, for a Dev Dashboard app installed on a store in

@@ -111,6 +111,15 @@ var queryVariants = fmt.Sprintf(`query Variants($after: String) {
   }
 }`, variantsPerPage, levelsPerItem, graphqlStrings(quantityNames), pageInfoFields)
 
+// csvSupportsType reports whether Shopify's product CSV has a column for a
+// metafield definition of this type. Checked against the store's own
+// export (2026-12-01): a "rating" definition (reviews.rating) had no column,
+// while its "number_integer" sibling (reviews.rating_count) did. The
+// full-fidelity JSONL keeps every metafield regardless.
+func csvSupportsType(t string) bool {
+	return t != "rating" && t != "list.rating"
+}
+
 func graphqlStrings(ss []string) string {
 	b, _ := json.Marshal(ss)
 	return string(b)
@@ -164,8 +173,8 @@ type productNode struct {
 			Value      string     `json:"value"`
 			Reference  *refHandle `json:"reference"`
 			References *struct {
-				Nodes    []refHandle `json:"nodes"`
-				PageInfo pageInfo    `json:"pageInfo"`
+				Nodes    []*refHandle `json:"nodes"`
+				PageInfo pageInfo     `json:"pageInfo"`
 			} `json:"references"`
 		} `json:"nodes"`
 		PageInfo pageInfo `json:"pageInfo"`
@@ -297,6 +306,9 @@ func (c *Client) Fetch(ctx context.Context) (*Export, error) {
 			} `json:"type"`
 		}](nodes)
 		for _, d := range defs {
+			if !csvSupportsType(d.Type.Name) {
+				continue
+			}
 			ex.Definitions = append(ex.Definitions, catalog.MetafieldDefinition{Name: d.Name, Namespace: d.Namespace, Key: d.Key, Type: d.Type.Name})
 		}
 		return err
@@ -421,7 +433,10 @@ func mapProduct(p productNode, vs []variantNode) (catalog.Product, error) {
 	}
 	for _, m := range p.Metafields.Nodes {
 		mf := catalog.Metafield{Type: m.Type, Value: m.Value}
-		if m.Reference != nil && m.Reference.Handle != "" {
+		if strings.HasSuffix(m.Type, "_reference") && !strings.HasPrefix(m.Type, "list.") {
+			if m.Reference == nil || m.Reference.Handle == "" {
+				return catalog.Product{}, fmt.Errorf("product %q metafield %s.%s: the referenced object came back empty; does the app have read_metaobjects?", p.Handle, m.Namespace, m.Key)
+			}
 			mf.ReferenceHandles = []string{m.Reference.Handle}
 		}
 		if m.References != nil {
@@ -429,6 +444,12 @@ func mapProduct(p productNode, vs []variantNode) (catalog.Product, error) {
 				return catalog.Product{}, fmt.Errorf("product %q metafield %s.%s has more than %d references; not supported yet", p.Handle, m.Namespace, m.Key, refsPer)
 			}
 			for _, r := range m.References.Nodes {
+				// A null node means the token can't read the referenced
+				// object (taxonomy values are metaobjects: read_metaobjects).
+				// Writing blanks would silently lose the value on restore.
+				if r == nil || r.Handle == "" {
+					return catalog.Product{}, fmt.Errorf("product %q metafield %s.%s: a referenced object came back empty; does the app have read_metaobjects?", p.Handle, m.Namespace, m.Key)
+				}
 				mf.ReferenceHandles = append(mf.ReferenceHandles, r.Handle)
 			}
 		}
@@ -474,7 +495,9 @@ func mapVariant(p catalog.Product, v variantNode) (catalog.Variant, error) {
 	if len(v.Media.Nodes) > 0 && v.Media.Nodes[0].Image != nil {
 		cv.ImageURL = v.Media.Nodes[0].Image.URL
 	}
-	if u := v.UnitPriceMeasurement; u != nil {
+	// The API returns {quantityValue: 0, quantityUnit: null, ...} rather than
+	// null when no unit price is set; Shopify's export writes blanks then.
+	if u := v.UnitPriceMeasurement; u != nil && (u.QuantityUnit != nil || u.ReferenceUnit != nil) {
 		cv.UnitPrice = &catalog.UnitPriceMeasurement{
 			TotalMeasure:     strconv.FormatFloat(u.QuantityValue, 'f', -1, 64),
 			TotalMeasureUnit: strings.ToLower(deref(u.QuantityUnit)),
