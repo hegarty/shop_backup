@@ -76,7 +76,9 @@ development store.
 3. `internal/shopify` — paginated GraphQL client mapping into `internal/catalog`; fields
    checked against Shopify's API reference (2026-10), tested against `httptest` ✅ —
    **not yet run against the real store** (needs the backup token)
-4. Lambda handler: export → write files → manifest last
+4. Lambda handler (`cmd/backup`, `internal/backup`): fetch → build every file in memory →
+   write the data files → manifest last. Nothing is written if the fetch or any file
+   build fails; no manifest if any data file fails; an empty catalog is refused ✅
 5. AWS (in `eks-prod`, retained): bucket (versioning, Object Lock), Lambda, IAM,
    EventBridge Scheduler, CloudWatch alarm
 6. Check both CSVs against a same-day Shopify export, then a test restore
@@ -84,8 +86,20 @@ development store.
 ## Development
 
 ```bash
-make ci     # fmt-check, vet, build, test
-make lint   # golangci-lint
+make ci        # fmt-check, vet, build, test
+make lint      # golangci-lint
+make package   # bin/backup.zip — Lambda artifact (provided.al2023, arm64)
+```
+
+### Verification run against the real store (local, no S3)
+
+Outside Lambda, `backup` writes the snapshot to a local directory. It reads the token
+from Secrets Manager with your AWS credentials, exactly as the Lambda does:
+
+```bash
+export BACKUP_TENANT=devmoto SHOPIFY_SHOP=<store>.myshopify.com \
+       SHOPIFY_TOKEN_SECRET_ID=commerce-intel/shopify/devmoto-backup AWS_PROFILE=tsh-eks-prod
+go run ./cmd/backup -out /tmp/backup-check   # outside this repo: the output is real store data
 ```
 
 Never commit a real store export — this repo is public. `.gitignore` blocks `*.csv` and

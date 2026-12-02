@@ -1,4 +1,11 @@
-.PHONY: build test vet lint fmt fmt-check tidy ci
+.PHONY: build test vet lint fmt fmt-check tidy ci package
+
+# Lambda artifact for the provided.al2023 runtime on arm64 (Graviton):
+# a static binary named "bootstrap", zipped.
+package:
+	mkdir -p bin
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -tags lambda.norpc -o bin/bootstrap ./cmd/backup
+	cd bin && rm -f backup.zip && zip -q -X backup.zip bootstrap
 
 build:
 	go build ./...
