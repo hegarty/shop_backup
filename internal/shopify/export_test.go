@@ -16,7 +16,8 @@ import (
 var fakePages = map[string][2]string{
 	"Definitions": {
 		`{"metafieldDefinitions":{"nodes":[{"name":"Color","namespace":"shopify","key":"color-pattern","type":{"name":"list.metaobject_reference"}}],"pageInfo":{"hasNextPage":true,"endCursor":"d1"}}}`,
-		`{"metafieldDefinitions":{"nodes":[{"name":"Care notes","namespace":"custom","key":"care_notes","type":{"name":"multi_line_text_field"}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}}`,
+		`{"metafieldDefinitions":{"nodes":[{"name":"Care notes","namespace":"custom","key":"care_notes","type":{"name":"multi_line_text_field"}},
+			{"name":"Product rating","namespace":"reviews","key":"rating","type":{"name":"rating"}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}}`,
 	},
 	// Returned in name order; Shopify's export orders by creation (ID).
 	"Locations": {
@@ -70,7 +71,8 @@ var fakePages = map[string][2]string{
 				"pageInfo":{"hasNextPage":false}}}},
 			{"id":"gid://shopify/ProductVariant/21","position":1,"product":{"id":"gid://shopify/Product/2"},
 			 "selectedOptions":[{"name":"Title","value":"Default Title"}],"sku":"EX-BOLT","price":"0.00","compareAtPrice":null,
-			 "taxable":false,"inventoryPolicy":"CONTINUE","barcodes":{"nodes":[]},"media":{"nodes":[]},"unitPriceMeasurement":null,
+			 "taxable":false,"inventoryPolicy":"CONTINUE","barcodes":{"nodes":[]},"media":{"nodes":[]},
+			 "unitPriceMeasurement":{"quantityValue":0,"quantityUnit":null,"referenceValue":0,"referenceUnit":null},
 			 "inventoryItem":{"tracked":false,"requiresShipping":true,"harmonizedSystemCode":null,"countryCodeOfOrigin":null,
 			  "unitCost":null,"measurement":{"weight":{"value":1,"unit":"POUNDS"}},
 			  "inventoryLevels":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}],
@@ -154,7 +156,14 @@ func TestFetch(t *testing.T) {
 		t.Errorf("weight = %+v", w)
 	}
 
+	if len(ex.Definitions) != 2 {
+		t.Errorf("rating definition should be skipped (no CSV column): %+v", ex.Definitions)
+	}
+
 	bolt := ex.Products[1]
+	if bolt.Variants[0].UnitPrice != nil {
+		t.Errorf("all-zero unit price with no units should be unset, got %+v", bolt.Variants[0].UnitPrice)
+	}
 	if bolt.Published || bolt.Status != "draft" || bolt.SEOTitle != "Bolt" || bolt.Variants[0].InventoryPolicy != "continue" {
 		t.Errorf("bolt = %+v", bolt)
 	}
@@ -211,6 +220,20 @@ func TestFetchFailsInsteadOfTruncating(t *testing.T) {
 	_, err := fakeShopify(t, map[string][2]string{"Products": {truncated, fakePages["Products"][1]}}).Fetch(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "more than 25 media") {
 		t.Fatalf("err = %v, want a truncation error", err)
+	}
+}
+
+func TestFetchFailsOnUnreadableReference(t *testing.T) {
+	// Without read_metaobjects Shopify returns null reference nodes.
+	nullRefs := strings.Replace(fakePages["Products"][0],
+		`"references":{"nodes":[{"handle":"silver"},{"handle":"black"}]`,
+		`"references":{"nodes":[null,null]`, 1)
+	if nullRefs == fakePages["Products"][0] {
+		t.Fatal("fixture replace didn't apply")
+	}
+	_, err := fakeShopify(t, map[string][2]string{"Products": {nullRefs, fakePages["Products"][1]}}).Fetch(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "read_metaobjects") {
+		t.Fatalf("err = %v, want a read_metaobjects error instead of blank values", err)
 	}
 }
 
