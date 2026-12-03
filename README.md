@@ -74,7 +74,8 @@ development store.
 1. `internal/snapshot` — S3 layout + manifest contract ✅
 2. `internal/csvexport` — product and inventory CSV writers ✅
 3. `internal/shopify` — paginated GraphQL client mapping into `internal/catalog`; fields
-   verified against Shopify's live schema, tested against `httptest`
+   checked against Shopify's API reference (2026-10), tested against `httptest` ✅ —
+   **not yet run against the real store** (needs the backup token)
 4. Lambda handler: export → write files → manifest last
 5. AWS (in `eks-prod`, retained): bucket (versioning, Object Lock), Lambda, IAM,
    EventBridge Scheduler, CloudWatch alarm
