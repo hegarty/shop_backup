@@ -11,7 +11,7 @@ X, and can I put it back?" Current stock, orders and customers are ingested in r
 by `shop_ingestor` ([ADR-0016](https://github.com/hegarty/shop_docs/blob/main/docs/adr/0016-real-time-catalog-inventory-and-customer-ingestion.md)).
 This service never reads or writes the platform's database or event bus.
 
-**Status: code complete, verified against the real store; AWS resources in review.**
+**Status: live since 2026-12-03** (eks-prod#28): Lambda `shop-backup-devmoto`, daily at 03:00 America/New_York; one run a day with no errors and a snapshot every day (checked 2026-12-30); alarms `shop-backup-devmoto-errors` and `-no-snapshot`.
 A full run against the live store (2026-12-02: 211 products, 661 product CSV rows, 11,680
 inventory rows, ~90 s) produced CSVs identical to Shopify's own exports — see
 [Verification](#verification-against-the-real-store) below.
@@ -84,7 +84,7 @@ development store.
    build fails; no manifest if any data file fails; an empty catalog is refused ✅
 5. Check both CSVs against the store's own Shopify exports ✅ (2026-12-02)
 6. AWS (in `eks-prod`, retained across `eks-lifecycle down`): bucket (versioning, Object
-   Lock), Lambda, IAM, EventBridge Scheduler, CloudWatch alarms — in review
+   Lock), Lambda, IAM, EventBridge Scheduler, CloudWatch alarms — applied (eks-prod#28)
 7. Test restore into a development store, then the restore runbook
 
 ## Shopify app and access
